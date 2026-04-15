@@ -1,0 +1,38 @@
+"""Config loader for PaperOrchestra."""
+from pathlib import Path
+from typing import Optional
+
+import yaml
+from pydantic import BaseModel, ConfigDict
+
+
+class Models(BaseModel):
+    gemini: str
+    gemini_fast: str
+    claude: str
+    claude_skill: str
+
+
+class Limits(BaseModel):
+    max_citations: int = 50
+    max_plot_retries: int = 1
+    refinement_rounds: int = 1
+    semantic_scholar_timeout: int = 30
+    llm_max_retries: int = 3
+
+
+class Config(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    models: Models
+    limits: Limits = Limits()
+    verbose: bool = False
+
+
+_DEFAULT_PATH = Path(__file__).resolve().parent.parent / "config.yaml"
+
+
+def load_config(path: Optional[Path] = None) -> Config:
+    p = Path(path) if path else _DEFAULT_PATH
+    with open(p, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    return Config.model_validate(data)
