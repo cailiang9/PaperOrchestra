@@ -20,6 +20,7 @@ _REQUIRED_SECTIONS = ["Idea Summary", "Experimental Log", "Figures Info"]
 
 
 def parse_input(md: str) -> ParsedInput:
+    md = md.lstrip("\ufeff")  # tolerate UTF-8 BOM from some editors
     fm_match = _FRONTMATTER_RE.match(md)
     if not fm_match:
         raise ValueError("missing YAML frontmatter (--- venue: ... ---)")
