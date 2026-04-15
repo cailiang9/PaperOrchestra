@@ -1,10 +1,9 @@
 from pathlib import Path
-import tempfile
 import textwrap
 from paper_orchestra.config import load_config, Config
 
 
-def test_load_config_from_yaml():
+def test_load_config_from_yaml(tmp_path):
     yaml_text = textwrap.dedent("""
     models:
       gemini: "gemini-3-pro-latest"
@@ -19,9 +18,8 @@ def test_load_config_from_yaml():
       llm_max_retries: 3
     verbose: true
     """)
-    with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
-        f.write(yaml_text)
-        path = Path(f.name)
+    path = tmp_path / "test_config.yaml"
+    path.write_text(yaml_text)
     cfg = load_config(path)
     assert isinstance(cfg, Config)
     assert cfg.models.gemini == "gemini-3-pro-latest"

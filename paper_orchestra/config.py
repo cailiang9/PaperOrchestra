@@ -6,14 +6,18 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 
-class Models(BaseModel):
+class _StrictBase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Models(_StrictBase):
     gemini: str
     gemini_fast: str
     claude: str
     claude_skill: str
 
 
-class Limits(BaseModel):
+class Limits(_StrictBase):
     max_citations: int = 50
     max_plot_retries: int = 1
     refinement_rounds: int = 1
@@ -21,8 +25,7 @@ class Limits(BaseModel):
     llm_max_retries: int = 3
 
 
-class Config(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class Config(_StrictBase):
     models: Models
     limits: Limits = Limits()
     verbose: bool = False
