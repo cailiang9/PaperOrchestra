@@ -378,33 +378,78 @@ Constraints:
 
 **模型**: Claude (`config.models.claude`)
 **轮次**: 最多 `config.limits.refinement_rounds`（默认 3）
+**风格**: `config.limits.refinement_style`（`"paperorchestra"` 或 `"agentreview"`）
+**可行性筛选**: 从第 `config.limits.refinement_feasibility_check_from_round` 轮起（默认 3，0=禁用）
+
+#### 模式 A: PaperOrchestra 风格（默认，3-axis）
 
 **System Prompt**:
 
 ```
-You are a senior reviewer for a top ML conference. You critique papers for clarity, soundness, and novelty, then produce a revised LaTeX manuscript that incorporates your suggestions.
+You are a senior reviewer for a top ML conference (NeurIPS/ICML/ICLR). You evaluate papers on three axes — clarity, presentation, and scientific soundness — then produce a revised LaTeX manuscript that addresses your critique.
 ```
 
-**Refinement Prompt**:
+**Prompt**:
 
 ```
-Review the following LaTeX manuscript and produce a critique + a revised version.
-
-Output a single JSON object (no markdown, no commentary):
+Output a single JSON object:
 {
-  "scores": {"clarity": <1-10>, "soundness": <1-10>, "novelty": <1-10>},
+  "scores": {"clarity": <1-10>, "presentation": <1-10>, "soundness": <1-10>},
   "suggestions": ["<bullet>", "..."],
   "revised_tex": "<full revised LaTeX manuscript>"
 }
+```
 
-Constraints for revised_tex:
-- Preserve all \cite{...} and \ref{...} keys; do not invent new ones.
-- Preserve the document structure (\documentclass, \begin{document}, \end{document}, \bibliography{refs}).
-- Improve clarity, fix awkward phrasing, tighten redundant text.
+#### 模式 B: AgentReview 风格（单一评分 + 4 段结构化评审）
 
-# Original manuscript
+**System Prompt**:
 
-{tex}
+```
+You are a reviewer for a top ML conference. You write peer reviews evaluating technical quality, originality, and clarity. You also revise the manuscript to address your own critique.
+```
+
+**Prompt**:
+
+```
+Output a single JSON object:
+{
+  "scores": {"overall": <1-10>},
+  "significance_and_novelty": "...",
+  "reasons_for_acceptance": ["<reason1>", ...],  // 4 条
+  "reasons_for_rejection": ["<reason1>", ...],    // 4 条
+  "suggestions": ["<suggestion1>", ...],          // 4 条
+  "revised_tex": "<full revised LaTeX manuscript>"
+}
+
+Rating rubric:
+- 10: top 2%  |  8: top 10%  |  6: borderline accept  |  5: borderline reject  |  3: marginal  |  1: reject
+```
+
+#### 可行性筛选 Prompt（Round ≥ N 触发）
+
+**System**:
+
+```
+You are a meta-reviewer evaluating whether review suggestions should be applied. Filter out suggestions that are infeasible, unnecessary, or potentially harmful.
+```
+
+**Prompt**:
+
+```
+Round {round_num}, manuscript already revised {prev_rounds} time(s).
+
+Suggestions:
+{suggestions}
+
+For each decide APPLY or SKIP:
+- APPLY: feasible, clearly improves, no new problems
+- SKIP: needs new experiments, marginal, contradicts prior revisions, degrades other axes
+
+Output JSON:
+{
+  "decisions": [{"suggestion": "...", "decision": "APPLY|SKIP", "reason": "..."}],
+  "filtered_suggestions": ["<APPLY-only>"]
+}
 ```
 
 ---
@@ -425,16 +470,23 @@ figure.type?
                               └── VLM fail ──▶ issues 回喂重试 (vlm_critique_retries)
 ```
 
-### 4.2 Refinement Accept/Revert
+### 4.2 Refinement Accept/Revert + 可行性筛选
 
 ```
-total_score = clarity + soundness + novelty
+axes = (clarity, presentation, soundness)     # paperorchestra
+      | (overall,)                            # agentreview
 
 Round 1: 无条件接受
-Round N (N>1):
-  if new_total > old_total → ACCEPT
-  elif new_total == old_total AND 无单轴回退 → ACCEPT
-  else → REVERT to best_tex, BREAK
+
+Round N (N≥2):
+  ┌─ if N >= feasibility_check_from_round:
+  │    suggestions → meta-reviewer 筛选
+  │    ├── 全部 SKIP → 提前终止
+  │    └── 部分 SKIP → 仅用 filtered suggestions 重新修改
+  │
+  ├── if new_total > old_total → ACCEPT
+  ├── elif new_total == old_total AND 无单轴回退 → ACCEPT
+  └── else → REVERT to best_tex, BREAK
 ```
 
 ### 4.3 Gemini 调用策略
@@ -472,6 +524,8 @@ limits:
   max_citations: 50              # Lit Review 最大引用数
   max_plot_retries: 3            # code-gen 执行失败重试次数
   refinement_rounds: 3           # 最大 refinement 迭代轮数
+  refinement_style: "paperorchestra"  # "paperorchestra" (3-axis) 或 "agentreview" (single overall)
+  refinement_feasibility_check_from_round: 3  # 从第 N 轮起做可行性筛选（0=禁用）
   vlm_critique_retries: 3        # VLM 质量检查 → 重新生成次数
   semantic_scholar_timeout: 30   # S2 API 超时（秒）
   llm_max_retries: 5             # LLM 调用级别重试
@@ -547,12 +601,16 @@ SEMANTIC_SCHOLAR_API_KEY=          # 可选，提升限流配额
 
 ### 6.7 Refinement 产出校验
 
-- [ ] scores 包含 clarity/soundness/novelty 三个轴（1-10 范围）
+- [ ] `review_feedback.style` 为 `"paperorchestra"` 或 `"agentreview"`
+- [ ] paperorchestra 模式：scores 含 clarity/presentation/soundness（各 1-10）
+- [ ] agentreview 模式：scores 含 overall（1-10）+ significance_and_novelty + reasons_for_acceptance/rejection
 - [ ] suggestions 为字符串数组
 - [ ] revised_tex 保留所有原有 `\cite{}`、`\ref{}` key
 - [ ] revised_tex 保留 `\documentclass`、`\begin{document}`、`\bibliography` 结构
 - [ ] rounds_completed ≤ refinement_rounds
 - [ ] 如果 round > 1 被接受：total_score 严格提升 或 持平无回退
+- [ ] 如果 round ≥ feasibility_check_from_round：`feasibility_logs` 记录筛选详情
+- [ ] 可行性筛选后 filtered_count ≤ original_count
 
 ### 6.8 最终输出校验
 

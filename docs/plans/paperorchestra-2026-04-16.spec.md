@@ -69,3 +69,25 @@
 - matplotlib code-gen: 生成 PNG 后调 VLM critique，不通过则把 issues 回喂 Gemini 重新生成代码
 - Nano Banana: VLM critique 不通过则 fallback 到 code-gen
 - 受 `config.limits.vlm_critique_retries` 控制（默认 1）
+
+## 9. 评分维度对齐 PaperOrchestra 原文 ✅
+
+**来源**: PaperOrchestra 论文 Content Refinement Agent 使用 clarity/presentation/soundness
+**变更**:
+- `refinement.py`: `novelty` → `presentation`，对齐论文三维评分
+- 评分维度: clarity (1-10) + presentation (1-10) + soundness (1-10)
+
+## 10. 可配置 Review 风格 + 可行性筛选 ✅
+
+**来源**: AgentReview 原版使用单一 1-10 + 4 段结构化评审；PaperOrchestra 第 3 轮+迭代需要评估 review 意见质量
+**变更**:
+- `config.yaml`: 新增 `refinement_style: "paperorchestra" | "agentreview"` 和 `refinement_feasibility_check_from_round: 3`
+- `refinement.py`: 双模板支持
+  - `paperorchestra` 模式: 3-axis (clarity/presentation/soundness) + suggestions + revised_tex
+  - `agentreview` 模式: single overall 1-10 + significance_novelty + reasons_for_acceptance/rejection + suggestions + revised_tex
+- **可行性筛选**: 从第 N 轮起（默认第 3 轮），review 意见先经 meta-reviewer 评估
+  - APPLY: 可行、必要、不引入新问题
+  - SKIP: 需要新实验/数据、改进边际、与前几轮修改矛盾、可能降低其他维度质量
+  - 全部 SKIP 则提前终止迭代
+  - 部分 SKIP 则仅用 filtered suggestions 重新修改
+- `review_feedback` 增加 `style` 和 `feasibility_logs` 字段
