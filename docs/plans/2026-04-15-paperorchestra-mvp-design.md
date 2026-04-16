@@ -31,9 +31,9 @@
 
 | Agent | LLM | 模型 |
 |---|---|---|
-| Outline | Gemini | `gemini-3-pro-latest` |
-| Plotting | Gemini | `gemini-3-pro-latest` |
-| Section Writing | Gemini | `gemini-3-pro-latest` |
+| Outline | Gemini | `gemini-3.1-pro-preview` |
+| Plotting | Gemini | `gemini-3.1-pro-preview` |
+| Section Writing | Gemini | `gemini-3.1-pro-preview` |
 | **Literature Review** | **Claude（via `claude_agent_sdk`）** | `claude-sonnet-4-6` |
 | Content Refinement | Claude（直连 Anthropic SDK） | `claude-sonnet-4-6` |
 
@@ -186,8 +186,8 @@ END
 
 ```yaml
 models:
-  gemini: "gemini-3-pro-latest"
-  gemini_fast: "gemini-flash-latest"
+  gemini: "gemini-3.1-pro-preview"
+  gemini_fast: "gemini-3-flash-preview"
   claude: "claude-sonnet-4-6"
   claude_skill: "claude-sonnet-4-6"
 limits:

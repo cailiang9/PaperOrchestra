@@ -41,3 +41,31 @@
 **来源**: smoke test 发现 `gemini-3-pro-latest` 不存在
 **变更**:
 - `config.yaml`: `gemini: "gemini-3.1-pro-preview"`, `gemini_fast: "gemini-3-flash-preview"`
+
+## 6. Multi-round Refinement (AgentReview-style) ✅
+
+**来源**: 论文 PaperOrchestra Content Refinement Agent 的完整实现
+**变更**:
+- `refinement.py`: 循环最多 `refinement_rounds` 轮（默认 3）
+- 每轮 critique → revise → 与上轮 score 比较
+- 接受条件：total score 提升，或持平且无单轴回退
+- 被拒绝时 revert 到 best_tex 并提前退出
+- `review_feedback` 增加 `rounds_completed` 字段
+
+## 7. PDF 自动编译 ✅
+
+**来源**: MVP 产物只有 .tex，用户需手动 latexmk
+**变更**:
+- `assemble.py`: 新增 `compile_pdf(output_dir)` 函数，调用 `latexmk -pdf`
+- `__main__.py`: write_outputs 后自动编译（受 `config.limits.compile_pdf` 控制）
+- latexmk 不存在时 warning 跳过，不阻塞流程
+- latexmk 非零退出但 PDF 存在时仍采用（常见于引用 warning）
+
+## 8. VLM Critic 图质量闭环 ✅
+
+**来源**: 论文 PaperOrchestra Plotting Agent 的 VLM critic 设计
+**变更**:
+- `plotting.py`: 新增 `_vlm_critique()` — 送 PNG + description 给 Gemini Vision 打分
+- matplotlib code-gen: 生成 PNG 后调 VLM critique，不通过则把 issues 回喂 Gemini 重新生成代码
+- Nano Banana: VLM critique 不通过则 fallback 到 code-gen
+- 受 `config.limits.vlm_critique_retries` 控制（默认 1）
