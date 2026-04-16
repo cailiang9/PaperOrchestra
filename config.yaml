@@ -7,7 +7,9 @@ models:
 limits:
   max_citations: 50
   max_plot_retries: 1
-  refinement_rounds: 1
+  refinement_rounds: 3
+  vlm_critique_retries: 1
   semantic_scholar_timeout: 30
   llm_max_retries: 3
+  compile_pdf: true
 verbose: true

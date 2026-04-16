@@ -21,9 +21,11 @@ class Models(_StrictBase):
 class Limits(_StrictBase):
     max_citations: int = 50
     max_plot_retries: int = 1
-    refinement_rounds: int = 1
+    refinement_rounds: int = 3
+    vlm_critique_retries: int = 1
     semantic_scholar_timeout: int = 30
     llm_max_retries: int = 3
+    compile_pdf: bool = True
 
 
 class Config(_StrictBase):
