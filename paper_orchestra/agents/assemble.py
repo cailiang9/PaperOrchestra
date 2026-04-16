@@ -30,6 +30,30 @@ _POSTAMBLE = r"""
 """
 
 
+def _figures_tex(state: dict[str, Any]) -> str:
+    """Generate LaTeX figure environments for all figures."""
+    figures = state.get("figures", [])
+    if not figures:
+        return ""
+    parts = []
+    for fig in figures:
+        # fig is FigureArtifact or dict
+        name = fig.name if hasattr(fig, "name") else fig.get("name", "")
+        path = fig.path if hasattr(fig, "path") else fig.get("path", "")
+        caption = fig.caption if hasattr(fig, "caption") else fig.get("caption", "")
+        # Escape LaTeX special chars in caption
+        caption = caption.replace("_", r"\_").replace("&", r"\&").replace("%", r"\%")
+        parts.append(
+            f"\\begin{{figure}}[htbp]\n"
+            f"\\centering\n"
+            f"\\includegraphics[width=0.8\\textwidth]{{{path}}}\n"
+            f"\\caption{{{caption}}}\n"
+            f"\\label{{fig:{name}}}\n"
+            f"\\end{{figure}}"
+        )
+    return "\n\n".join(parts)
+
+
 def assemble_tex(state: dict[str, Any]) -> str:
     title = state.get("title", "Untitled").replace("{", "").replace("}", "")
     sections = state.get("sections", {})
@@ -39,6 +63,7 @@ def assemble_tex(state: dict[str, Any]) -> str:
         state.get("intro_section", ""),
         state.get("related_work_section", ""),
         sections.get("method", ""),
+        _figures_tex(state),
         sections.get("experiments", ""),
         sections.get("conclusion", ""),
         _POSTAMBLE,

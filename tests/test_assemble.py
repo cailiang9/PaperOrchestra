@@ -28,3 +28,6 @@ def test_assemble_minimal(tmp_path: Path):
     assert "\\section{Method}" in tex
     assert "\\bibliography{refs}" in tex
     assert "Test Paper" in tex
+    assert r"\includegraphics" in tex
+    assert r"\label{fig:fig1}" in tex
+    assert r"\caption{cap}" in tex
