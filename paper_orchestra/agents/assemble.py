@@ -66,3 +66,39 @@ def write_outputs(state: PaperState) -> Path:
     )
     logger.info("[assemble] wrote outputs to %s", out)
     return out
+
+
+def compile_pdf(output_dir: Path) -> Path | None:
+    """Run latexmk to compile main.tex → main.pdf. Returns PDF path or None."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("latexmk"):
+        logger.warning("[assemble] latexmk not found — skipping PDF compilation. Install with: apt install texlive-full")
+        return None
+
+    tex_path = output_dir / "main.tex"
+    if not tex_path.exists():
+        logger.error("[assemble] main.tex not found in %s", output_dir)
+        return None
+
+    logger.info("[assemble] compiling PDF with latexmk...")
+    proc = subprocess.run(
+        ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+        cwd=str(output_dir),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    pdf_path = output_dir / "main.pdf"
+    if proc.returncode == 0 and pdf_path.exists():
+        logger.info("[assemble] PDF compiled: %s (%d bytes)", pdf_path, pdf_path.stat().st_size)
+        return pdf_path
+
+    if pdf_path.exists():
+        logger.warning("[assemble] latexmk exited %d but PDF exists, using it", proc.returncode)
+        return pdf_path
+
+    logger.error("[assemble] PDF compilation failed (exit %d): %s", proc.returncode, proc.stderr[-500:])
+    return None

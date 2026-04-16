@@ -40,7 +40,17 @@ async def _run(input_path: Path, output_dir: Path, config_path: Path | None):
     graph = build_graph(cfg)
     final_state = await graph.ainvoke(init_state, config={"recursion_limit": 50})
     out = write_outputs(final_state)
-    print(f"\nDone. Output: {out}")
+
+    # PDF compilation
+    if cfg.limits.compile_pdf:
+        from paper_orchestra.agents.assemble import compile_pdf
+        pdf = compile_pdf(out)
+        if pdf:
+            print(f"\nDone. PDF: {pdf}")
+        else:
+            print(f"\nDone. Output: {out} (PDF compilation skipped or failed)")
+    else:
+        print(f"\nDone. Output: {out}")
 
 
 def main():
