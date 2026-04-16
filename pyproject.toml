@@ -5,7 +5,7 @@ description = "MVP LangGraph reproduction of PaperOrchestra"
 requires-python = ">=3.11"
 dependencies = [
     "langgraph>=0.2",
-    "google-generativeai>=0.8",
+    "google-genai>=1.0",
     "anthropic>=0.40",
     "claude-agent-sdk>=0.1",
     "pydantic>=2.7",
