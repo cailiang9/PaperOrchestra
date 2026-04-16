@@ -9,13 +9,13 @@ from paper_orchestra.state import PaperState
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM = """You are a senior reviewer for a top ML conference. You critique papers for clarity, soundness, and novelty, then produce a revised LaTeX manuscript that incorporates your suggestions."""
+_SYSTEM = """You are a senior reviewer for a top ML conference (NeurIPS/ICML/ICLR). You evaluate papers on three axes — clarity, presentation, and scientific soundness — then produce a revised LaTeX manuscript that addresses your critique."""
 
 _PROMPT = """Review the following LaTeX manuscript and produce a critique + a revised version.
 
 Output a single JSON object (no markdown, no commentary):
 {{
-  "scores": {{"clarity": <1-10>, "soundness": <1-10>, "novelty": <1-10>}},
+  "scores": {{"clarity": <1-10>, "soundness": <1-10>, "presentation": <1-10>}},
   "suggestions": ["<bullet>", "..."],
   "revised_tex": "<full revised LaTeX manuscript>"
 }}
@@ -32,13 +32,13 @@ Constraints for revised_tex:
 
 
 def _total_score(scores: dict) -> int:
-    """Sum of clarity + soundness + novelty."""
-    return sum(scores.get(k, 0) for k in ("clarity", "soundness", "novelty"))
+    """Sum of clarity + soundness + presentation."""
+    return sum(scores.get(k, 0) for k in ("clarity", "soundness", "presentation"))
 
 
 def _no_axis_regressed(old: dict, new: dict) -> bool:
     """True if no individual axis decreased."""
-    for k in ("clarity", "soundness", "novelty"):
+    for k in ("clarity", "soundness", "presentation"):
         if new.get(k, 0) < old.get(k, 0):
             return False
     return True
