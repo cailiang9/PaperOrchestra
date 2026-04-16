@@ -1,0 +1,43 @@
+# PaperOrchestra 新增需求 2026-04-16
+
+## 1. 迁移到 google-genai SDK ✅
+
+**来源**: code review 发现 `google-generativeai` 已 deprecated
+**变更**:
+- `pyproject.toml`: `google-generativeai>=0.8` → `google-genai>=1.0`
+- `paper_orchestra/llm/gemini.py`: 从 `import google.generativeai as genai` 迁移到 `from google import genai` + `genai.Client()` API
+- 消除 FutureWarning
+
+## 2. Gemini CF Proxy Fallback ✅
+
+**来源**: 用户指定"首次调用 gemini 直连，失败重试通过 cf-proxy"
+**变更**:
+- `paper_orchestra/llm/gemini.py`: 新增 `_direct_client()` + `_proxy_client()` 双客户端
+- 首次调用走直连，失败后通过 `cf-proxy.cailiang-thu.workers.dev` Cloudflare Worker 代理重试
+- 含 DNS monkey-patch（DoH 解析 + fallback Anycast IP）
+- **参考**: `/home/fat/caill/thetagendata/scripts/test_cf_proxy_gemini.py`
+
+## 3. Claude 通过 Nebula 星云 AI 代理 ✅
+
+**来源**: 用户无直接 Anthropic API key，通过星云 AI 中转
+**变更**:
+- `.env`: 设置 `ANTHROPIC_BASE_URL=https://llm.ai-nebula.com` + Nebula API key
+- Anthropic SDK 自动读取 `ANTHROPIC_BASE_URL` 环境变量，无需改代码
+- `config.yaml` 模型名: `claude-sonnet-4-6`（Nebula 支持的模型 ID）
+
+## 4. Nano Banana 2 Pro 图片生成 ✅
+
+**来源**: 用户要求增加 AI 生图支持
+**变更**:
+- `config.yaml` + `config.py`: 新增 `models.gemini_image: "gemini-3-pro-image-preview"`
+- `paper_orchestra/agents/plotting.py`: 路由逻辑
+  - `type == "conceptual"` → 先调 Nano Banana 2 Pro（`gemini-3-pro-image-preview`）生成图片，失败 fallback 到 matplotlib
+  - `type == "plot"` → 保持原 matplotlib 代码生成方式
+- Nano Banana 调用方式: `client.aio.models.generate_content()` + `response_modalities=["TEXT", "IMAGE"]`
+- 从 response parts 提取 `inline_data` → 写 PNG
+
+## 5. 修正模型名 ✅
+
+**来源**: smoke test 发现 `gemini-3-pro-latest` 不存在
+**变更**:
+- `config.yaml`: `gemini: "gemini-3.1-pro-preview"`, `gemini_fast: "gemini-3-flash-preview"`
