@@ -60,6 +60,73 @@ Style requirements:
 - The image should be self-explanatory with clear text labels.
 """
 
+_VLM_CRITIQUE_PROMPT = """You are a figure quality reviewer for a top ML conference paper.
+
+Evaluate this figure for an academic paper:
+
+Figure name: {name}
+Expected content: {description}
+
+Score each aspect 1-5:
+- correctness: Does the figure match the description? Are labels/data accurate?
+- clarity: Is the figure easy to read? Are axes labeled, legends clear?
+- aesthetics: Is the style professional and suitable for a conference paper?
+
+Output a JSON object (no markdown, no commentary):
+{{
+  "correctness": <1-5>,
+  "clarity": <1-5>,
+  "aesthetics": <1-5>,
+  "issues": ["<issue1>", "..."],
+  "pass": <true if all scores >= 3, false otherwise>
+}}
+"""
+
+_VLM_FIX_PROMPT = """A visual quality reviewer found issues with your plotting script's output.
+
+Your script:
+```python
+{code}
+```
+
+Issues found by the reviewer:
+{issues}
+
+Fix the script to address these issues. Output ONLY the corrected Python code. No commentary, no markdown fences."""
+
+
+async def _vlm_critique(
+    fig_path: Path,
+    fig_spec: dict,
+    config: Config,
+) -> dict:
+    """Send a figure to Gemini Vision for quality critique. Returns parsed JSON."""
+    from google.genai import types
+    import json as _json
+
+    prompt = _VLM_CRITIQUE_PROMPT.format(
+        name=fig_spec.get("name", ""),
+        description=fig_spec.get("description", ""),
+    )
+
+    img_bytes = fig_path.read_bytes()
+    image_part = types.Part.from_bytes(data=img_bytes, mime_type="image/png")
+
+    client = _direct_client()
+    try:
+        resp = await client.aio.models.generate_content(
+            model=config.models.gemini,
+            contents=[prompt, image_part],
+            config=types.GenerateContentConfig(
+                temperature=0.2,
+                response_mime_type="application/json",
+            ),
+        )
+        return _json.loads(resp.text)
+    except Exception as e:
+        logger.warning("[plotting] VLM critique failed: %s", e)
+        return {"pass": True, "issues": [], "correctness": 3, "clarity": 3, "aesthetics": 3}
+
 
 async def _generate_via_code(
     fig_spec: dict,
@@ -67,7 +134,7 @@ async def _generate_via_code(
     out_dir: Path,
     config: Config,
 ) -> FigureArtifact | None:
-    """Generate a data-driven plot via Gemini code-gen + subprocess."""
+    """Generate a data-driven plot via Gemini code-gen + subprocess, with optional VLM critique."""
     name = fig_spec["name"]
     out_path = out_dir / f"{name}.png"
     prompt = _CODE_PROMPT.format(
@@ -82,7 +149,10 @@ async def _generate_via_code(
     code = await gemini_generate(model=config.models.gemini, prompt=prompt, temperature=0.3)
     code = _strip_fences(code)
 
-    for attempt in range(config.limits.max_plot_retries + 1):
+    vlm_attempts = 0
+    max_vlm = config.limits.vlm_critique_retries
+
+    for attempt in range(config.limits.max_plot_retries + 1 + max_vlm):
         script_path = out_dir / f"{name}.py"
         script_path.write_text(code, encoding="utf-8")
         proc = subprocess.run(
@@ -91,17 +161,35 @@ async def _generate_via_code(
             text=True,
             timeout=120,
         )
-        if proc.returncode == 0 and out_path.exists():
-            return FigureArtifact(
-                name=name,
-                path=str(out_path.relative_to(out_dir.parent)),
-                caption=fig_spec.get("description", ""),
-            )
-        logger.warning("[plotting] %s code attempt %d failed: %s", name, attempt + 1, proc.stderr[:300])
-        if attempt < config.limits.max_plot_retries:
-            fix_prompt = _FIX_PROMPT.format(code=code, stderr=proc.stderr[-2000:])
-            code = await gemini_generate(model=config.models.gemini, prompt=fix_prompt, temperature=0.2)
-            code = _strip_fences(code)
+        if proc.returncode != 0 or not out_path.exists():
+            logger.warning("[plotting] %s code attempt %d failed: %s", name, attempt + 1, proc.stderr[:300])
+            if attempt < config.limits.max_plot_retries:
+                fix_prompt = _FIX_PROMPT.format(code=code, stderr=proc.stderr[-2000:])
+                code = await gemini_generate(model=config.models.gemini, prompt=fix_prompt, temperature=0.2)
+                code = _strip_fences(code)
+                continue
+            break
+
+        # PNG exists — run VLM critique if retries remain
+        if vlm_attempts < max_vlm:
+            critique = await _vlm_critique(out_path, fig_spec, config)
+            if not critique.get("pass", True):
+                vlm_attempts += 1
+                issues = critique.get("issues", [])
+                logger.info("[plotting] %s VLM critique failed (attempt %d): %s", name, vlm_attempts, issues)
+                fix_prompt = _VLM_FIX_PROMPT.format(
+                    code=code,
+                    issues="\n".join(f"- {i}" for i in issues),
+                )
+                code = await gemini_generate(model=config.models.gemini, prompt=fix_prompt, temperature=0.3)
+                code = _strip_fences(code)
+                continue
+
+        return FigureArtifact(
+            name=name,
+            path=str(out_path.relative_to(out_dir.parent)),
+            caption=fig_spec.get("description", ""),
+        )
 
     logger.error("[plotting] giving up on %s (code-gen)", name)
     return None
@@ -162,15 +250,23 @@ async def _generate_one(
     out_dir: Path,
     config: Config,
 ) -> FigureArtifact | None:
-    """Route: conceptual → Nano Banana, plot → matplotlib code-gen."""
+    """Route: conceptual → Nano Banana (with VLM check), plot → matplotlib code-gen (with VLM loop)."""
     fig_type = fig_spec.get("type", "plot").lower()
 
     if fig_type == "conceptual":
-        # Try Nano Banana first; fall back to matplotlib if image model fails
         result = await _generate_via_image_model(fig_spec, out_dir, config)
         if result is not None:
-            return result
-        logger.info("[plotting] %s: image model failed, falling back to code-gen", fig_spec["name"])
+            # VLM critique on Nano Banana output
+            if config.limits.vlm_critique_retries > 0:
+                img_path = out_dir.parent / result.path
+                critique = await _vlm_critique(img_path, fig_spec, config)
+                if not critique.get("pass", True):
+                    logger.warning("[plotting] %s: Nano Banana image failed VLM critique (%s), falling back to code-gen",
+                                   fig_spec["name"], critique.get("issues", []))
+                else:
+                    return result
+            else:
+                return result
 
     return await _generate_via_code(fig_spec, experimental_log, out_dir, config)
 
