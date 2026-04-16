@@ -13,6 +13,7 @@ class _StrictBase(BaseModel):
 class Models(_StrictBase):
     gemini: str
     gemini_fast: str
+    gemini_image: str = "gemini-3-pro-image-preview"
     claude: str
     claude_skill: str
 

@@ -1,6 +1,7 @@
 models:
   gemini: "gemini-3.1-pro-preview"
   gemini_fast: "gemini-3-flash-preview"
+  gemini_image: "gemini-3-pro-image-preview"
   claude: "claude-sonnet-4-6"
   claude_skill: "claude-sonnet-4-6"
 limits:
