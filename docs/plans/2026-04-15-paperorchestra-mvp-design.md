@@ -192,8 +192,8 @@ models:
   claude_skill: "claude-sonnet-4-6"
 limits:
   max_citations: 50
-  max_plot_retries: 1
-  refinement_rounds: 1
+  max_plot_retries: 3
+  refinement_rounds: 3
   semantic_scholar_timeout: 30
 verbose: true
 ```

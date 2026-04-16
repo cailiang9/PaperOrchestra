@@ -1,6 +1,7 @@
 """Assemble step — pure Python, no LLM. Glue intro/related/sections/bib into final tex."""
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +15,8 @@ _PREAMBLE = r"""\documentclass{article}
 \usepackage{graphicx}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage[numbers]{natbib}
 \usepackage{hyperref}
-\usepackage{cite}
 \title{%TITLE%}
 \author{Anonymous}
 \date{}
@@ -24,7 +25,7 @@ _PREAMBLE = r"""\documentclass{article}
 """
 
 _POSTAMBLE = r"""
-\bibliographystyle{plain}
+\bibliographystyle{plainnat}
 \bibliography{refs}
 \end{document}
 """
@@ -71,6 +72,19 @@ def assemble_tex(state: dict[str, Any]) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
+def _sanitize_tex(tex: str) -> str:
+    """Fix common LLM-generated LaTeX issues that break compilation."""
+    # \citet{...} → \cite{...} (natbib supports \citet but only with author-year styles)
+    tex = re.sub(r"\\citet\b", r"\\cite", tex)
+    # \citep{...} → \cite{...}
+    tex = re.sub(r"\\citep\b", r"\\cite", tex)
+    # Remove stray markdown bold **text** that LLMs sometimes leave
+    tex = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", tex)
+    # Fix double backslash before cite/ref that LLM refinement sometimes produces
+    tex = re.sub(r"\\\\(cite|ref|label)\b", r"\\\1", tex)
+    return tex
+
+
 async def assemble_node(state: PaperState, *, config) -> dict[str, Any]:
     """LangGraph node: build final_tex from current state."""
     tex = assemble_tex(dict(state))
@@ -81,7 +95,7 @@ def write_outputs(state: PaperState) -> Path:
     """Persist all artifacts to output_dir. Returns the output_dir Path."""
     out = Path(state["output_dir"])
     out.mkdir(parents=True, exist_ok=True)
-    (out / "main.tex").write_text(state.get("final_tex", ""), encoding="utf-8")
+    (out / "main.tex").write_text(_sanitize_tex(state.get("final_tex", "")), encoding="utf-8")
     (out / "refs.bib").write_text(state.get("bibtex", ""), encoding="utf-8")
     (out / "outline.json").write_text(
         json.dumps(state.get("outline", {}), indent=2, ensure_ascii=False), encoding="utf-8"
@@ -109,7 +123,7 @@ def compile_pdf(output_dir: Path) -> Path | None:
 
     logger.info("[assemble] compiling PDF with latexmk...")
     proc = subprocess.run(
-        ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+        ["latexmk", "-pdf", "-interaction=nonstopmode", "main.tex"],
         cwd=str(output_dir),
         capture_output=True,
         text=True,

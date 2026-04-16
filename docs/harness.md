@@ -11,8 +11,8 @@
 | 层 | 选型 |
 |---|---|
 | 编排 | LangGraph (StateGraph) |
-| Gemini 调用 | `google-genai` SDK，直连优先 + CF Proxy（https://cf-proxy.cailiang-thu.workers.dev/ with DoH Domain-over-Https resolve with fallback IPs.） 重试 |
-| Claude 调用 | `anthropic` AsyncAnthropic SDK，通过 Nebula 代理 |
+| Gemini 调用 | `google-genai` SDK，直连优先 + CF Proxy重试（https://cf-proxy.cailiang-thu.workers.dev/https://generativelanguage.googleapis.com with DoH Domain-over-Https resolve and fallback IPs.）  |
+| Claude 调用 | `anthropic` AsyncAnthropic SDK，通过 Nebula 代理 https://docs.openai-nebula.com/cn/api-reference/endpoint/list-models |
 | Claude Subagent | `claude-agent-sdk`，含 MCP 工具 |
 | 图生成 | matplotlib code-gen (data plot) / Google Nano Banana 2 Pro (conceptual) |
 | 配置 | pydantic v2 + YAML |
@@ -204,7 +204,7 @@ Relevant experimental log:
 
 **Code-Gen 失败修复 Prompt**:
 
-```
+````
 Your previous plotting script failed. Here was the script:
 ```python
 {code}
@@ -214,7 +214,7 @@ Stderr:
 {stderr}
 ```
 Fix the script and output ONLY the corrected Python code. No commentary, no markdown fences.
-```
+````
 
 ---
 
@@ -270,7 +270,7 @@ Output a JSON object (no markdown, no commentary):
 
 **VLM 失败修复 Prompt**:
 
-```
+````
 A visual quality reviewer found issues with your plotting script's output.
 
 Your script:
@@ -281,7 +281,7 @@ Issues found by the reviewer:
 {issues}
 
 Fix the script to address these issues. Output ONLY the corrected Python code. No commentary, no markdown fences.
-```
+````
 
 ---
 
@@ -316,7 +316,7 @@ Cite at most {max_citations} papers. Each citation key should be lastname+year+k
 
 **User Prompt**:
 
-```
+````
 Paper title: {title}
 
 Idea summary:
@@ -327,7 +327,7 @@ Macro queries (for Introduction):
 
 Micro queries (for Related Work):
 {micro}
-```
+````
 
 **MCP Tool — semantic_scholar_lookup**:
 
