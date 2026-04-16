@@ -6,8 +6,10 @@ models:
   claude_skill: "claude-sonnet-4-6"
 limits:
   max_citations: 50
-  max_plot_retries: 1
+  max_plot_retries: 3
   refinement_rounds: 3
+  refinement_style: "paperorchestra"  # "paperorchestra" (3-axis) or "agentreview" (single rating + 4 sections)
+  refinement_feasibility_check_from_round: 3  # 从第 N 轮起评估 review 意见可行性（0=禁用）
   vlm_critique_retries: 1
   semantic_scholar_timeout: 30
   llm_max_retries: 3

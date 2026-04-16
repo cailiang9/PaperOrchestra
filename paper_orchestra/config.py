@@ -1,6 +1,6 @@
 """Config loader for PaperOrchestra."""
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 import yaml
 from pydantic import BaseModel, ConfigDict
@@ -22,6 +22,8 @@ class Limits(_StrictBase):
     max_citations: int = 50
     max_plot_retries: int = 1
     refinement_rounds: int = 3
+    refinement_style: Literal["paperorchestra", "agentreview"] = "paperorchestra"
+    refinement_feasibility_check_from_round: int = 3  # 从第 N 轮开始做可行性筛选（0=禁用）
     vlm_critique_retries: int = 1
     semantic_scholar_timeout: int = 30
     llm_max_retries: int = 3

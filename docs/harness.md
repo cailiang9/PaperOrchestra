@@ -1,6 +1,6 @@
 # PaperOrchestra Harness Document
 
-> 系统全景：架构、流程、Agent Prompt、校验规则、Checklist
+> 系统全景：架构、流程、Agent Prompt、Step Checklist、Validation Checklist、Todo Checklist
 
 ---
 
@@ -11,7 +11,7 @@
 | 层 | 选型 |
 |---|---|
 | 编排 | LangGraph (StateGraph) |
-| Gemini 调用 | `google-genai` SDK，直连优先 + CF Proxy 重试 |
+| Gemini 调用 | `google-genai` SDK，直连优先 + CF Proxy（https://cf-proxy.cailiang-thu.workers.dev/ with DoH Domain-over-Https resolve with fallback IPs.） 重试 |
 | Claude 调用 | `anthropic` AsyncAnthropic SDK，通过 Nebula 代理 |
 | Claude Subagent | `claude-agent-sdk`，含 MCP 工具 |
 | 图生成 | matplotlib code-gen (data plot) / Google Nano Banana 2 Pro (conceptual) |
@@ -470,11 +470,11 @@ models:
 
 limits:
   max_citations: 50              # Lit Review 最大引用数
-  max_plot_retries: 1            # code-gen 执行失败重试次数
+  max_plot_retries: 3            # code-gen 执行失败重试次数
   refinement_rounds: 3           # 最大 refinement 迭代轮数
-  vlm_critique_retries: 1        # VLM 质量检查 → 重新生成次数
+  vlm_critique_retries: 3        # VLM 质量检查 → 重新生成次数
   semantic_scholar_timeout: 30   # S2 API 超时（秒）
-  llm_max_retries: 3             # LLM 调用级别重试
+  llm_max_retries: 5             # LLM 调用级别重试
   compile_pdf: true              # 是否自动 latexmk 编译 PDF
 
 verbose: true                    # true→DEBUG, false→INFO
