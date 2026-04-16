@@ -24,7 +24,10 @@ def parse_input(md: str) -> ParsedInput:
     fm_match = _FRONTMATTER_RE.match(md)
     if not fm_match:
         raise ValueError("missing YAML frontmatter (--- venue: ... ---)")
-    fm = yaml.safe_load(fm_match.group(1)) or {}
+    try:
+        fm = yaml.safe_load(fm_match.group(1)) or {}
+    except yaml.YAMLError as e:
+        raise ValueError(f"invalid YAML frontmatter: {e}") from e
     body = md[fm_match.end():]
 
     sections: dict[str, str] = {}

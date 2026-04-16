@@ -14,7 +14,7 @@
 | Gemini 调用 | `google-genai` SDK，直连优先 + CF Proxy 重试 |
 | Claude 调用 | `anthropic` AsyncAnthropic SDK，通过 Nebula 代理 |
 | Claude Subagent | `claude-agent-sdk`，含 MCP 工具 |
-| 图生成 | matplotlib code-gen (data plot) / Nano Banana 2 Pro (conceptual) |
+| 图生成 | matplotlib code-gen (data plot) / Google Nano Banana 2 Pro (conceptual) |
 | 配置 | pydantic v2 + YAML |
 | PDF 编译 | latexmk (可选) |
 

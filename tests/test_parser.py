@@ -36,10 +36,14 @@ def test_parse_basic():
 
 
 def test_parse_missing_section_raises():
+    import pytest
     md = "---\nvenue: neurips\n---\n\n# Idea Summary\n\nfoo"
-    try:
+    with pytest.raises(ValueError, match="Experimental Log"):
         parse_input(md)
-    except ValueError as e:
-        assert "Experimental Log" in str(e)
-        return
-    assert False, "should have raised"
+
+
+def test_parse_malformed_yaml_raises():
+    import pytest
+    md = "---\n: invalid: yaml: [broken\n---\n\n# Idea Summary\nfoo\n# Experimental Log\nbar\n# Figures Info\nbaz"
+    with pytest.raises(ValueError, match="invalid YAML"):
+        parse_input(md)
